@@ -31,10 +31,10 @@ export function OrderStatusActions({
   const options = NEXT[status];
   if (options.length === 0) return <p className="text-sm text-muted-foreground">אין מעברי סטטוס נוספים.</p>;
 
-  function change(s: OrderStatus) {
+  function change(s: OrderStatus, viaWhatsApp = true) {
     // Open the WhatsApp tab during the click itself (browsers block pop-ups opened later),
     // then point it at the message once the status change succeeded.
-    const waTab = s === "confirmed" ? window.open("about:blank", "_blank") : null;
+    const waTab = s === "confirmed" && viaWhatsApp ? window.open("about:blank", "_blank") : null;
     start(async () => {
       let r: Awaited<ReturnType<typeof updateOrderStatus>>;
       try {
@@ -51,7 +51,9 @@ export function OrderStatusActions({
         toast.error(r.error);
         return;
       }
-      if (s === "confirmed") {
+      if (s === "confirmed" && !viaWhatsApp) {
+        toast.success("ההזמנה אושרה ונשלח מייל ללקוח.");
+      } else if (s === "confirmed") {
         if (waTab) waTab.location.href = confirmWhatsAppLink;
         else window.location.href = confirmWhatsAppLink;
         toast.success(hasEmail ? "ההזמנה אושרה. נפתח WhatsApp עם ההודעה ללקוח, ונשלח גם אימייל." : "ההזמנה אושרה. נפתח WhatsApp עם ההודעה ללקוח, לחצי שם על שליחה.");
@@ -64,15 +66,22 @@ export function OrderStatusActions({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
+        {status === "pending" && hasEmail && (
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => change("confirmed", false)}>
+            אישור ושליחה במייל בלבד
+          </Button>
+        )}
         {options.map((s) => (
           <Button key={s} size="sm" variant={s === "cancelled" ? "destructive" : s === "pending" ? "outline" : "default"} disabled={pending} onClick={() => change(s)}>
-            {s === "cancelled" ? "ביטול הזמנה" : s === "pending" ? "פתיחה מחדש" : s === "confirmed" ? "אישור ההזמנה ושליחת הודעה ללקוח" : `סימון: ${STATUS_HE[s]}`}
+            {s === "cancelled" ? "ביטול הזמנה" : s === "pending" ? "פתיחה מחדש" : s === "confirmed" ? (hasEmail ? "אישור ושליחה ב-WhatsApp (וגם במייל)" : "אישור ושליחה ב-WhatsApp") : `סימון: ${STATUS_HE[s]}`}
           </Button>
         ))}
       </div>
       {status === "pending" && (
         <p className="text-xs text-muted-foreground">
-          באישור ייפתח WhatsApp עם ההודעה &quot;הזמנתך התקבלה בהצלחה&quot; ואפשרויות התשלום. ההודעה נשלחת רק אחרי שתלחצי שם על שליחה.
+          {hasEmail
+            ? "ללקוח יש מייל: בכל אישור נשלח אליו אוטומטית מייל „הזמנתך התקבלה בהצלחה” עם אפשרויות התשלום. אם יש לו גם WhatsApp, בחרי באישור עם WhatsApp ולחצי שם על שליחה."
+            : "ללקוח אין מייל: באישור ייפתח WhatsApp עם ההודעה „הזמנתך התקבלה בהצלחה” ואפשרויות התשלום. ההודעה נשלחת רק אחרי שתלחצי שם על שליחה."}
         </p>
       )}
     </div>

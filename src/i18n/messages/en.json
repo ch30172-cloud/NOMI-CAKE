@@ -163,12 +163,13 @@
     "title": "Order saved",
     "orderNumber": "Order number",
     "status": "Status",
-    "pendingNotice": "Your order is awaiting confirmation. To complete it, tap the button and send the message on WhatsApp.",
+    "pendingNotice": "We have received your order! 🎂 We will confirm it shortly and update you on WhatsApp or by email.",
     "sendWhatsApp": "Send the order on WhatsApp",
     "resend": "You can return to this page and send again at any time.",
     "whatsappMissing": "The business WhatsApp number is not set yet. Your order was saved and the owner will contact you.",
     "notFound": "Order not found.",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "questions": "Questions about your order? Message us on WhatsApp"
   },
   "status": {
     "pending": "Awaiting confirmation",

@@ -4,7 +4,6 @@ import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ClearCartOnMount } from "@/components/checkout/clear-cart";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { getBusinessSettings } from "@/lib/data/site";
 import { formatMoney } from "@/lib/pricing/money";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -65,7 +64,7 @@ export default async function OrderConfirmationPage({
     },
     currentLocale
   );
-  const waLink = settings?.whatsapp_phone ? buildWhatsAppLink(settings.whatsapp_phone, message) : null;
+  const waLink = settings?.whatsapp_phone ? buildWhatsAppLink(settings.whatsapp_phone, `${currentLocale === "he" ? "שלום, לגבי הזמנה" : "Hi, about order"} #${order.order_number}`) : null;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-12">
@@ -79,17 +78,12 @@ export default async function OrderConfirmationPage({
           {t("status")}: <Badge variant="secondary" className="rounded-full">{ts(order.status)}</Badge>
         </p>
         {order.status === "pending" && <p className="rounded-xl bg-blush/50 p-4 text-sm">{t("pendingNotice")}</p>}
-        {waLink ? (
-          <Button asChild size="lg" className="rounded-full bg-[#25D366] px-8 text-white hover:bg-[#1fb857]">
-            <a href={waLink} target="_blank" rel="noopener">
-              <MessageCircle className="size-5" aria-hidden />
-              {t("sendWhatsApp")}
-            </a>
-          </Button>
-        ) : (
-          <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t("whatsappMissing")}</p>
+        {waLink && (
+          <a href={waLink} target="_blank" rel="noopener" className="inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:text-accent hover:underline">
+            <MessageCircle className="size-4 text-[#25D366]" aria-hidden />
+            {t("questions")}
+          </a>
         )}
-        <p className="text-xs text-muted-foreground">{t("resend")}</p>
         <pre dir={currentLocale === "he" ? "rtl" : "ltr"} className="whitespace-pre-wrap rounded-xl bg-cream p-4 text-start text-sm">
           {message}
         </pre>

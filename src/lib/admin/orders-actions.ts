@@ -33,8 +33,8 @@ export async function updateOrderStatus(orderId: string, to: OrderStatus, note?:
     }
     await logAudit("order.status", "orders", orderId, { status: order.status }, { status: to, by: admin.email });
     // Confirmation email to the customer (queued; sent now if email is configured, retried by the cron otherwise).
-    if (to === "confirmed" && order.customer_email) {
-      await supabase.from("notifications").insert({ type: "order_confirmed", channel: "email", order_id: orderId, payload: { to: order.customer_email } });
+    if ((to === "confirmed" || to === "cancelled") && order.customer_email) {
+      await supabase.from("notifications").insert({ type: to === "confirmed" ? "order_confirmed" : "order_cancelled", channel: "email", order_id: orderId, payload: { to: order.customer_email } });
       await sendPendingNotificationsSoon();
     }
     revalidatePath("/[locale]/admin", "layout");

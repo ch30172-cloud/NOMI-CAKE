@@ -147,6 +147,17 @@ async function buildEmail(type: string, orderId: string | null, businessName: st
     const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6;color:#49343c"><h2 style="color:#b76e86">${escapeHtml(businessName)} – הזמנה חדשה #${order.order_number}</h2><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(text)}</pre></div>`;
     return { subject: `הזמנה חדשה #${order.order_number} – ${order.customer_name}`, html, text };
   }
+  if (type === "order_cancelled" && orderId) {
+    const { data: order } = await admin.from("orders").select("order_number, customer_name, locale").eq("id", orderId).single();
+    if (!order) throw new Error("order not found");
+    const text = buildStatusMessage("cancelled", order.order_number, order.customer_name, order.locale) + `
+
+${businessName}`;
+    const dir = order.locale === "he" ? "rtl" : "ltr";
+    const html = `<div dir="${dir}" style="font-family:Arial,sans-serif;line-height:1.7;color:#49343c;font-size:16px"><p style="white-space:pre-wrap;margin:0">${escapeHtml(text)}</p></div>`;
+    const subject = order.locale === "he" ? `הזמנה מספר ${order.order_number} בוטלה – ${businessName}` : `Order no. ${order.order_number} was cancelled – ${businessName}`;
+    return { subject, html, text };
+  }
   if (type === "order_confirmed" && orderId) {
     const { data: order } = await admin.from("orders").select("order_number, customer_name, locale, fulfillment").eq("id", orderId).single();
     if (!order) throw new Error("order not found");

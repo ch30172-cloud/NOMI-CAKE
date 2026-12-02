@@ -31,6 +31,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ lo
   const { data: biz } = await supabase.from("business_settings").select("whatsapp_phone").eq("id", 1).single();
   const bitPhone = biz?.whatsapp_phone ?? null;
   const waCustomer = buildWhatsAppLink(order.customer_phone, buildStatusMessage(order.status, order.order_number, order.customer_name, order.locale, order.fulfillment, bitPhone));
+  const waCancelled = buildWhatsAppLink(order.customer_phone, buildStatusMessage("cancelled", order.order_number, order.customer_name, order.locale, order.fulfillment, bitPhone));
   const waConfirmed = buildWhatsAppLink(order.customer_phone, buildStatusMessage("confirmed", order.order_number, order.customer_name, order.locale, order.fulfillment, bitPhone));
 
   return (
@@ -135,7 +136,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ lo
             <CardTitle className="text-base">סטטוס</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <OrderStatusActions orderId={order.id} status={order.status} confirmWhatsAppLink={waConfirmed} hasEmail={Boolean(order.customer_email)} />
+            <OrderStatusActions orderId={order.id} status={order.status} confirmWhatsAppLink={waConfirmed} cancelWhatsAppLink={waCancelled} hasEmail={Boolean(order.customer_email)} />
             <ol className="space-y-1 text-xs text-muted-foreground">
               {(history ?? []).map((h) => (
                 <li key={h.id}>

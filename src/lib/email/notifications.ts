@@ -4,6 +4,8 @@ import { Resend } from "resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatMoney } from "@/lib/pricing/money";
 import { buildStatusMessage } from "@/lib/whatsapp/message";
+import { formatPhoneForDisplay } from "@/lib/whatsapp/phone";
+import { buttonHtml, esc, layoutHtml, noteBoxHtml, orderSummaryHtml, whatsappButtonHtml, type Brand } from "./template";
 
 const MAX_ATTEMPTS = 6;
 
@@ -63,10 +65,6 @@ function createSender(): Sender | null {
 
 function backoffMinutes(attempt: number): number {
   return Math.min(2 ** attempt, 240); // 2, 4, 8, ... max 4h
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
 /**
@@ -139,13 +137,30 @@ export async function sendPendingNotificationsSoon(ms = 8000): Promise<void> {
   ]);
 }
 
+async function loadBrand(locale: "he" | "en"): Promise<Brand> {
+  const admin = createAdminClient();
+  const { data: s } = await admin.from("business_settings").select("*").eq("id", 1).maybeSingle();
+  const pick = (he?: string | null, en?: string | null) => (locale === "en" ? en || he : he) ?? null;
+  return {
+    businessName: s?.business_name ?? "Nomi Nebentzhal",
+    tagline: s?.tagline ?? "CAKES AND BOUTIQUE CONDITORIA",
+    siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, ""),
+    whatsappPhone: s?.whatsapp_phone ?? null,
+    pickupAddress: pick(s?.pickup_address_he, s?.pickup_address_en),
+    announcement: s?.announcement_active ? pick(s?.announcement_he, s?.announcement_en) : null,
+  };
+}
+
 async function buildEmail(type: string, orderId: string | null, businessName: string): Promise<{ subject: string; html: string; text: string }> {
   const admin = createAdminClient();
-  if (type === "order_created" && orderId) {
-    const { data: order } = await admin.from("orders").select("*, order_items(*)").eq("id", orderId).single();
-    if (!order) throw new Error("order not found");
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-    const adminUrl = `${siteUrl}/he/admin/orders/${order.id}`;
+  if (!orderId) throw new Error(`notification ${type} has no order`);
+  const { data: order } = await admin.from("orders").select("*, order_items(*)").eq("id", orderId).single();
+  if (!order) throw new Error("order not found");
+
+  if (type === "order_created") {
+    // To the owner, always in Hebrew.
+    const brand = await loadBrand("he");
+    const adminUrl = `${brand.siteUrl}/he/admin/orders/${order.id}`;
     const items = order.order_items
       .map((i) => `• ${i.product_name_he}${i.variant_label_he ? ` (${i.variant_label_he})` : ""} × ${i.quantity} – ${i.line_total_agorot === null ? "מחיר בתיאום" : formatMoney(i.line_total_agorot, "he")}`)
       .join("\n");
@@ -166,29 +181,53 @@ async function buildEmail(type: string, orderId: string | null, businessName: st
     ]
       .filter((l) => l !== null)
       .join("\n");
-    const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6;color:#49343c"><h2 style="color:#b76e86">${escapeHtml(businessName)} – הזמנה חדשה #${order.order_number}</h2><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(text)}</pre></div>`;
+    const phone = formatPhoneForDisplay(order.customer_phone);
+    const customer = noteBoxHtml(
+      "👤 פרטי הלקוח",
+      `<strong>${esc(order.customer_name)}</strong><br><a href="tel:${esc(order.customer_phone)}" style="color:#49343c" dir="ltr">${esc(phone)}</a>${order.customer_email ? `<br><span dir="ltr">${esc(order.customer_email)}</span>` : ""}`,
+      "he"
+    );
+    const body = `<p style="margin:0 0 6px;font-size:16px;text-align:center">התקבלה הזמנה חדשה באתר והיא ממתינה לאישורך.</p>
+      ${customer}${orderSummaryHtml(order, "he", brand)}${buttonHtml(adminUrl, "לאישור ההזמנה במערכת הניהול")}`;
+    const html = layoutHtml({ locale: "he", brand, preheader: `${order.customer_name} · ${formatMoney(order.total_agorot, "he")}`, title: `🎉 הזמנה חדשה #${order.order_number}`, bodyHtml: body });
     return { subject: `הזמנה חדשה #${order.order_number} – ${order.customer_name}`, html, text };
   }
-  if (type === "order_cancelled" && orderId) {
-    const { data: order } = await admin.from("orders").select("order_number, customer_name, locale").eq("id", orderId).single();
-    if (!order) throw new Error("order not found");
-    const text = buildStatusMessage("cancelled", order.order_number, order.customer_name, order.locale) + `
 
-${businessName}`;
-    const dir = order.locale === "he" ? "rtl" : "ltr";
-    const html = `<div dir="${dir}" style="font-family:Arial,sans-serif;line-height:1.7;color:#49343c;font-size:16px"><p style="white-space:pre-wrap;margin:0">${escapeHtml(text)}</p></div>`;
-    const subject = order.locale === "he" ? `הזמנה מספר ${order.order_number} בוטלה – ${businessName}` : `Order no. ${order.order_number} was cancelled – ${businessName}`;
+  const locale = order.locale;
+  const brand = await loadBrand(locale);
+  const he = locale === "he";
+
+  if (type === "order_confirmed") {
+    const text = buildStatusMessage("confirmed", order.order_number, order.customer_name, locale, order.fulfillment, brand.whatsappPhone) + `\n\n${businessName}`;
+    const bit = brand.whatsappPhone ? formatPhoneForDisplay(brand.whatsappPhone) : null;
+    const cash = order.fulfillment === "delivery" ? (he ? "במזומן לשליח" : "Cash to the courier") : he ? "במזומן באיסוף" : "Cash at pickup";
+    const pay = [
+      `💵 ${cash}`,
+      `🏦 ${he ? "בהעברה בנקאית" : "Bank transfer"}`,
+      `📱 ${he ? "בביט" : "Bit"}${bit ? ` ${he ? "למספר" : "to"} <strong dir="ltr">${esc(bit)}</strong>` : ""}`,
+    ].join("<br>");
+    const body = `<p style="margin:0 0 6px;font-size:17px;text-align:center">${he ? `שלום ${esc(order.customer_name)},` : `Hi ${esc(order.customer_name)},`}</p>
+      <p style="margin:0;font-size:16px;text-align:center;line-height:1.7">${he ? `שמחים לאשר את הזמנתך <strong>מספר ${order.order_number}</strong>.<br>אנחנו כבר מתחילים להכין אותה באהבה 🤍` : `We're happy to confirm your order <strong>no. ${order.order_number}</strong>.<br>We're already preparing it with love 🤍`}</p>
+      ${orderSummaryHtml(order, locale, brand)}
+      ${noteBoxHtml(he ? "אפשרויות תשלום" : "Payment options", pay, locale)}
+      ${whatsappButtonHtml(brand, locale)}
+      <p style="margin:0 0 8px;text-align:center;font-size:16px">${he ? "תודה שבחרת בנו!" : "Thank you for choosing us!"}</p>`;
+    const title = he ? "הזמנתך התקבלה בהצלחה 🎂" : "Your order is confirmed 🎂";
+    const html = layoutHtml({ locale, brand, preheader: he ? `הזמנה ${order.order_number} אושרה` : `Order ${order.order_number} confirmed`, title, bodyHtml: body });
+    const subject = he ? `הזמנתך מספר ${order.order_number} התקבלה בהצלחה – ${businessName}` : `Your order no. ${order.order_number} was received – ${businessName}`;
     return { subject, html, text };
   }
-  if (type === "order_confirmed" && orderId) {
-    const { data: order } = await admin.from("orders").select("order_number, customer_name, locale, fulfillment").eq("id", orderId).single();
-    if (!order) throw new Error("order not found");
-    const { data: biz } = await admin.from("business_settings").select("whatsapp_phone").eq("id", 1).single();
-    const text = buildStatusMessage("confirmed", order.order_number, order.customer_name, order.locale, order.fulfillment, biz?.whatsapp_phone) + `\n\n${businessName}`;
-    const dir = order.locale === "he" ? "rtl" : "ltr";
-    const html = `<div dir="${dir}" style="font-family:Arial,sans-serif;line-height:1.7;color:#49343c;font-size:16px"><p style="white-space:pre-wrap;margin:0">${escapeHtml(text)}</p></div>`;
-    const subject = order.locale === "he" ? `הזמנתך מספר ${order.order_number} התקבלה בהצלחה – ${businessName}` : `Your order no. ${order.order_number} was received – ${businessName}`;
+
+  if (type === "order_cancelled") {
+    const text = buildStatusMessage("cancelled", order.order_number, order.customer_name, locale) + `\n\n${businessName}`;
+    const body = `<p style="margin:0 0 6px;font-size:17px;text-align:center">${he ? `שלום ${esc(order.customer_name)},` : `Hi ${esc(order.customer_name)},`}</p>
+      <p style="margin:0 0 10px;font-size:16px;text-align:center;line-height:1.7">${he ? `הזמנה <strong>מספר ${order.order_number}</strong> בוטלה.<br>לכל שאלה, או להזמנה חדשה, אנחנו כאן בשבילך.` : `Order <strong>no. ${order.order_number}</strong> was cancelled.<br>For any question, or a new order, we're here for you.`}</p>
+      ${whatsappButtonHtml(brand, locale)}
+      ${brand.siteUrl ? buttonHtml(`${brand.siteUrl}/${locale}/products`, he ? "לקטלוג המלא" : "Browse the catalog") : ""}`;
+    const html = layoutHtml({ locale, brand, preheader: he ? `הזמנה ${order.order_number} בוטלה` : `Order ${order.order_number} cancelled`, title: he ? "ההזמנה בוטלה" : "Your order was cancelled", bodyHtml: body });
+    const subject = he ? `הזמנה מספר ${order.order_number} בוטלה – ${businessName}` : `Order no. ${order.order_number} was cancelled – ${businessName}`;
     return { subject, html, text };
   }
+
   throw new Error(`unknown notification type ${type}`);
 }

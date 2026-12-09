@@ -35,12 +35,10 @@ function createSender(): Sender | null {
     const password = process.env.SMTP_PASS.replace(/\s+/g, "");
     if (onCloudflare()) {
       return async (m) => {
-        // Loaded only on Cloudflare: it uses the Workers-only "cloudflare:sockets" API.
-        const { WorkerMailer } = await import(/* webpackIgnore: true */ "worker-mailer");
-        await WorkerMailer.send(
-          { host, port, secure: port === 465, startTls: port !== 465, credentials: { username, password }, authType: "plain" },
-          { from: parseAddress(m.from), to: parseAddress(m.to), subject: m.subject, html: m.html, text: m.text, headers: { "X-Entity-Ref-ID": m.id } }
-        );
+        // Provided by the Worker entry (worker.ts), which can load "cloudflare:sockets".
+        const send = (globalThis as { __cfSendMail?: (x: unknown) => Promise<void> }).__cfSendMail;
+        if (!send) throw new Error("Cloudflare mail sender not available");
+        await send({ host, port, username, password, from: parseAddress(m.from), to: parseAddress(m.to), subject: m.subject, html: m.html, text: m.text, headers: { "X-Entity-Ref-ID": m.id } });
       };
     }
     const transport = nodemailer.createTransport({

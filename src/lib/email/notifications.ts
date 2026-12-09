@@ -220,10 +220,10 @@ async function buildEmail(type: string, orderId: string | null, businessName: st
   if (type === "order_cancelled") {
     const text = buildStatusMessage("cancelled", order.order_number, order.customer_name, locale) + `\n\n${businessName}`;
     const body = `<p style="margin:0 0 6px;font-size:17px;text-align:center">${he ? `שלום ${esc(order.customer_name)},` : `Hi ${esc(order.customer_name)},`}</p>
-      <p style="margin:0 0 10px;font-size:16px;text-align:center;line-height:1.7">${he ? `הזמנה <strong>מספר ${order.order_number}</strong> בוטלה.<br>לכל שאלה, או להזמנה חדשה, אנחנו כאן בשבילך.` : `Order <strong>no. ${order.order_number}</strong> was cancelled.<br>For any question, or a new order, we're here for you.`}</p>
+      <p style="margin:0 0 10px;font-size:16px;text-align:center;line-height:1.7">${he ? `לצערנו, עקב עומס עבודה לא נוכל לקבל את הזמנתכם (<strong>מספר ${order.order_number}</strong>).<br>נשמח לעמוד לשירותכם באהבה 💗` : `Unfortunately, due to a heavy workload we are unable to accept your order (<strong>no. ${order.order_number}</strong>).<br>We'd be happy to serve you with love 💗`}</p>
       ${brand.siteUrl ? buttonHtml(`${brand.siteUrl}/${locale}/products`, he ? "לקטלוג המלא" : "Browse the catalog") : ""}`;
-    const html = layoutHtml({ locale, brand, preheader: he ? `הזמנה ${order.order_number} בוטלה` : `Order ${order.order_number} cancelled`, title: he ? "ההזמנה בוטלה" : "Your order was cancelled", bodyHtml: body });
-    const subject = he ? `הזמנה מספר ${order.order_number} בוטלה – ${businessName}` : `Order no. ${order.order_number} was cancelled – ${businessName}`;
+    const html = layoutHtml({ locale, brand, preheader: he ? `לצערנו לא נוכל לקבל את הזמנה ${order.order_number}` : `We are unable to accept order ${order.order_number}`, title: he ? "עדכון לגבי ההזמנה" : "An update about your order", bodyHtml: body });
+    const subject = he ? `עדכון לגבי הזמנה מספר ${order.order_number} – ${businessName}` : `An update about order no. ${order.order_number} – ${businessName}`;
     return { subject, html, text };
   }
 

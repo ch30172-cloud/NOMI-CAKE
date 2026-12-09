@@ -127,7 +127,7 @@ const STATUS_MESSAGES: Record<"he" | "en", Record<OrderStatus, StatusMsg>> = {
     in_preparation: (n, name) => `שלום ${name}, הזמנה #${n} בהכנה 👩‍🍳`,
     ready: (n, name) => `שלום ${name}, הזמנה #${n} מוכנה! ניתן לאסוף / המשלוח בדרך.`,
     completed: (n, name) => `שלום ${name}, תודה על הזמנה #${n}! נשמח לשמוע איך היה 💗`,
-    cancelled: (n, name) => `שלום ${name}, הזמנה #${n} בוטלה. לכל שאלה אנחנו כאן.`,
+    cancelled: (n, name) => `שלום ${name},\nלצערנו, עקב עומס עבודה לא נוכל לקבל את הזמנתכם (מספר ${n}).\nנשמח לעמוד לשירותכם באהבה 💗`,
   },
   en: {
     pending: (n, name) => `Hi ${name}, we received order #${n} and will get back to you shortly to confirm. Thank you!`,
@@ -136,7 +136,7 @@ const STATUS_MESSAGES: Record<"he" | "en", Record<OrderStatus, StatusMsg>> = {
     in_preparation: (n, name) => `Hi ${name}, order #${n} is being prepared 👩‍🍳`,
     ready: (n, name) => `Hi ${name}, order #${n} is ready! Pickup is available / delivery is on its way.`,
     completed: (n, name) => `Hi ${name}, thank you for order #${n}! We'd love to hear how it was 💗`,
-    cancelled: (n, name) => `Hi ${name}, order #${n} was cancelled. We're here for any question.`,
+    cancelled: (n, name) => `Hi ${name},\nUnfortunately, due to a heavy workload we are unable to accept your order (no. ${n}).\nWe'd be happy to serve you with love 💗`,
   },
 };
 

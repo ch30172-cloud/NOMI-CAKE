@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatMoney } from "@/lib/pricing/money";
 import { buildStatusMessage } from "@/lib/whatsapp/message";
 import { formatPhoneForDisplay } from "@/lib/whatsapp/phone";
-import { buttonHtml, esc, layoutHtml, noteBoxHtml, orderSummaryHtml, whatsappButtonHtml, type Brand } from "./template";
+import { buttonHtml, esc, layoutHtml, noteBoxHtml, orderSummaryHtml, type Brand } from "./template";
 
 const MAX_ATTEMPTS = 6;
 
@@ -210,7 +210,6 @@ async function buildEmail(type: string, orderId: string | null, businessName: st
       <p style="margin:0;font-size:16px;text-align:center;line-height:1.7">${he ? `שמחים לאשר את הזמנתך <strong>מספר ${order.order_number}</strong>.<br>אנחנו כבר מתחילים להכין אותה באהבה 🤍` : `We're happy to confirm your order <strong>no. ${order.order_number}</strong>.<br>We're already preparing it with love 🤍`}</p>
       ${orderSummaryHtml(order, locale, brand)}
       ${noteBoxHtml(he ? "אפשרויות תשלום" : "Payment options", pay, locale)}
-      ${whatsappButtonHtml(brand, locale)}
       <p style="margin:0 0 8px;text-align:center;font-size:16px">${he ? "תודה שבחרת בנו!" : "Thank you for choosing us!"}</p>`;
     const title = he ? "הזמנתך התקבלה בהצלחה 🎂" : "Your order is confirmed 🎂";
     const html = layoutHtml({ locale, brand, preheader: he ? `הזמנה ${order.order_number} אושרה` : `Order ${order.order_number} confirmed`, title, bodyHtml: body });
@@ -222,7 +221,6 @@ async function buildEmail(type: string, orderId: string | null, businessName: st
     const text = buildStatusMessage("cancelled", order.order_number, order.customer_name, locale) + `\n\n${businessName}`;
     const body = `<p style="margin:0 0 6px;font-size:17px;text-align:center">${he ? `שלום ${esc(order.customer_name)},` : `Hi ${esc(order.customer_name)},`}</p>
       <p style="margin:0 0 10px;font-size:16px;text-align:center;line-height:1.7">${he ? `הזמנה <strong>מספר ${order.order_number}</strong> בוטלה.<br>לכל שאלה, או להזמנה חדשה, אנחנו כאן בשבילך.` : `Order <strong>no. ${order.order_number}</strong> was cancelled.<br>For any question, or a new order, we're here for you.`}</p>
-      ${whatsappButtonHtml(brand, locale)}
       ${brand.siteUrl ? buttonHtml(`${brand.siteUrl}/${locale}/products`, he ? "לקטלוג המלא" : "Browse the catalog") : ""}`;
     const html = layoutHtml({ locale, brand, preheader: he ? `הזמנה ${order.order_number} בוטלה` : `Order ${order.order_number} cancelled`, title: he ? "ההזמנה בוטלה" : "Your order was cancelled", bodyHtml: body });
     const subject = he ? `הזמנה מספר ${order.order_number} בוטלה – ${businessName}` : `Order no. ${order.order_number} was cancelled – ${businessName}`;

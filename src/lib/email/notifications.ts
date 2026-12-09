@@ -16,9 +16,33 @@ type Sender = (m: Mail) => Promise<void>;
  * - Resend: RESEND_API_KEY (needs a verified domain to email customers).
  * Returns null when nothing is configured; rows then stay pending.
  */
+/** Parses "Name <email>" (or a bare address) for worker-mailer. */
+function parseAddress(s: string): { name?: string; email: string } {
+  const m = s.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  return m ? { name: m[1] || undefined, email: m[2] } : { email: s.trim() };
+}
+
+/** True when running inside a Cloudflare Worker (no Node TCP sockets for nodemailer). */
+function onCloudflare(): boolean {
+  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+}
+
 function createSender(): Sender | null {
   if (process.env.SMTP_USER && process.env.SMTP_PASS) {
     const port = Number(process.env.SMTP_PORT || 465);
+    const host = process.env.SMTP_HOST || "smtp.gmail.com";
+    const username = process.env.SMTP_USER;
+    const password = process.env.SMTP_PASS.replace(/\s+/g, "");
+    if (onCloudflare()) {
+      return async (m) => {
+        // Loaded only on Cloudflare: it uses the Workers-only "cloudflare:sockets" API.
+        const { WorkerMailer } = await import(/* webpackIgnore: true */ "worker-mailer");
+        await WorkerMailer.send(
+          { host, port, secure: port === 465, startTls: port !== 465, credentials: { username, password }, authType: "plain" },
+          { from: parseAddress(m.from), to: parseAddress(m.to), subject: m.subject, html: m.html, text: m.text, headers: { "X-Entity-Ref-ID": m.id } }
+        );
+      };
+    }
     const transport = nodemailer.createTransport({
       host: process.env.SMTP_HOST || "smtp.gmail.com",
       port,

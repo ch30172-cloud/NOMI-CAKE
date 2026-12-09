@@ -42,6 +42,8 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
   },
   images: {
+    // Served as-is (no resizing service): works the same on Netlify and Cloudflare.
+    unoptimized: true,
     remotePatterns: host
       ? [{ protocol: "https", hostname: host, pathname: "/storage/v1/object/public/**" }]
       : [],
